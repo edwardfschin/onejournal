@@ -72,13 +72,13 @@ host key already trusted for the named Mac.
 ## iMac to MacBook
 
 The reverse uses the same script from the iMac after the repository has been
-updated there. It requires an SSH alias or host that authenticates to the
-MacBook:
+updated there. Use the shared `macbook-air` SSH alias, which authenticates
+to the MacBook:
 
 ```bash
 python scripts/private/sync_onejournal_private_state.py plan \
   --direction push \
-  --remote macbook-onejournal
+  --remote macbook-air
 ```
 
 Using `push` from the machine being left makes source authority visible. `pull`
