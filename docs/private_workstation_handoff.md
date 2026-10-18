@@ -39,7 +39,7 @@ private database on both Macs. From the MacBook repository, plan first:
 ```bash
 python scripts/private/sync_onejournal_private_state.py plan \
   --direction push \
-  --remote imac-onejournal
+  --remote imac
 ```
 
 Review the privacy-safe counts and require `status=ready`. Then apply the exact
@@ -49,7 +49,7 @@ script or connection change between planning and applying makes the plan stale:
 ```bash
 python scripts/private/sync_onejournal_private_state.py apply \
   --direction push \
-  --remote imac-onejournal \
+  --remote imac \
   --plan-fingerprint <exact-plan-fingerprint>
 ```
 
@@ -60,7 +60,7 @@ without accepting a new host key:
 ```bash
 python scripts/private/sync_onejournal_private_state.py plan \
   --direction push \
-  --remote imac-onejournal \
+  --remote imac \
   --ssh-hostname <alternate-address> \
   --host-key-alias <existing-known-hosts-name>
 ```

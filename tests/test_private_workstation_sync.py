@@ -94,7 +94,7 @@ class PrivateWorkstationSyncTests(unittest.TestCase):
         )
         plan = private_sync.build_sync_plan(
             direction="push",
-            remote="imac-onejournal",
+            remote="imac",
             source=source,
             target=target,
         )
@@ -105,14 +105,14 @@ class PrivateWorkstationSyncTests(unittest.TestCase):
             plan,
             private_sync.build_sync_plan(
                 direction="push",
-                remote="imac-onejournal",
+                remote="imac",
                 source=source,
                 target=target,
             ),
         )
         alternate_route = private_sync.build_sync_plan(
             direction="push",
-            remote="imac-onejournal",
+            remote="imac",
             source=source,
             target=target,
             ssh_hostname="192.0.2.10",
@@ -125,7 +125,7 @@ class PrivateWorkstationSyncTests(unittest.TestCase):
         )
         conflict = private_sync.build_sync_plan(
             direction="push",
-            remote="imac-onejournal",
+            remote="imac",
             source=source,
             target=conflict_target,
         )
@@ -216,7 +216,7 @@ class PrivateWorkstationSyncTests(unittest.TestCase):
                 private_sync.apply_sync_plan(
                     expected_plan_fingerprint="0" * 64,
                     direction="push",
-                    remote="imac-onejournal",
+                    remote="imac",
                     local_root=self.root,
                     remote_root=str(self.root),
                 )
@@ -239,7 +239,7 @@ class PrivateWorkstationSyncTests(unittest.TestCase):
         with patch.object(private_sync.subprocess, "run", return_value=completed) as run:
             private_sync._rsync(
                 direction="push",
-                remote="imac-onejournal",
+                remote="imac",
                 local_root=self.root,
                 remote_root=str(self.root),
                 local_file="/local/database",
@@ -250,12 +250,12 @@ class PrivateWorkstationSyncTests(unittest.TestCase):
             self.assertEqual(run.call_args.kwargs["umask"], 0o077)
             self.assertEqual(
                 command[-2:],
-                ["/local/database", "imac-onejournal:/remote/incoming"],
+                ["/local/database", "imac:/remote/incoming"],
             )
 
             private_sync._rsync(
                 direction="pull",
-                remote="imac-onejournal",
+                remote="imac",
                 local_root=self.root,
                 remote_root=str(self.root),
                 local_file="/local/incoming",
@@ -264,18 +264,18 @@ class PrivateWorkstationSyncTests(unittest.TestCase):
             command = run.call_args.args[0]
             self.assertEqual(
                 command[-2:],
-                ["imac-onejournal:/remote/database", "/local/incoming"],
+                ["imac:/remote/database", "/local/incoming"],
             )
 
     def test_alternate_route_requires_safe_existing_host_identity(self) -> None:
         with self.assertRaisesRegex(private_sync.PrivateStateSyncError, "requires"):
             private_sync._validate_remote(
-                "imac-onejournal",
+                "imac",
                 "/private/vault",
                 host_key_alias="trusted-imac",
             )
         private_sync._validate_remote(
-            "imac-onejournal",
+            "imac",
             "/private/vault",
             ssh_hostname="192.0.2.10",
             host_key_alias="trusted-imac",
