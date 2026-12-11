@@ -1543,7 +1543,8 @@ if a switch is recommended.
 
 ## Delivery sequence and PNL-03 coordination
 
-The near-term sequence is intentionally vertical:
+The dependency order is intentionally vertical. Completed local milestones
+remain closed; this sequence is not an instruction to repeat their acceptance:
 
 1. Finish this foundation contract.
 2. Build WEB-W03 and WEB-W04 as a local, synthetic, browser-visible product
@@ -1551,11 +1552,18 @@ The near-term sequence is intentionally vertical:
 3. Define the WEB-W05 API contracts against safe fixtures.
 4. PNL-03 authority, implementation, reconciliation, and bounded owner-private
    financial acceptance are complete; preserve that exact boundary in WEB-W07.
-5. Deliver WEB-W06 so existing accepted journal capability is usable through
-   the new application boundary.
-6. Deliver the now-queued WEB-W07 against the accepted PNL-03 boundary, then
-   deliver the bounded Phase 1 WEB-W08 breakdown, history, export, and
-   displayed-quality scope.
+5. Preserve the completed, owner-accepted WEB-W06 / P1-06 local journal slice.
+   Further visual refinement is separate enhancement work, not a reason to
+   reopen its accepted milestone.
+6. Preserve the completed, owner-accepted WEB-W07 / P1-07 broker-current
+   Portfolio slice and bounded WEB-W08 / P1-08 reporting slice. WEB-W07 accepts
+   the exact 58-position broker-current result, with 58 available cost bases,
+   market values, and reconciled unrealized-P&L values. The earlier FIFO
+   `48 eligible / 10 unavailable` result remains immutable historical evidence,
+   with no complete portfolio total; it is not the WEB-W07 release boundary.
+   Existing per-metric completeness, unavailable, as-of, and source-lineage
+   gates remain unchanged. Reuse the recorded acceptance evidence rather than
+   repeat unchanged calculations, tests, migrations, or browser checks.
    Broader PNL-04 through PNL-08 completion remains later work where its full
    item gate is not already met.
 7. Complete private-data security, hosted operations, staging, recovery, and
