@@ -93,9 +93,11 @@ replace, or modify orders.
 
 ## Validation
 
-With the private local prerequisites present, run:
+Install the pinned test runner in the development or validation environment
+selected by the checker. With the private local prerequisites present, run:
 
 ```bash
+python -m pip install -r requirements-test.lock
 ./bin/onejournal_check.sh
 ```
 
@@ -103,6 +105,10 @@ The checker uses the currently active virtual environment. If no virtual
 environment is active, it retains the established Mac default at
 `/Users/edward/python-envs/onejournal-env`. For explicit automation, set
 `ONEJOURNAL_VENV_DIR` or `ONEJOURNAL_PYTHON`.
+
+The automated test step runs both unittest classes and pytest-style tests
+from the checkout. If the selected interpreter cannot import pytest, the
+checker exits before starting the operational checks.
 
 Expected final line:
 

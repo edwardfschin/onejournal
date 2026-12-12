@@ -6,6 +6,19 @@ new entry only after a meaningful new check. Keep private data and machine-
 specific private paths out of this file. Evidence from another worktree applies
 here only when the listed code hashes and conditions match.
 
+## 2026-12-12 — legacy Mac validator test step
+
+- Baseline `cb7540f`; `bin/onejournal_check.sh` SHA-256
+  `809c02bc23cc2881bd25adb0d014a59bf4c6f9d148a3fff5c29571e263f27ffe`.
+  Checked shell syntax with `bash -n`. Ran its extracted test step from
+  outside a synthetic checkout using the locked pytest environment. Both
+  unittest and pytest-style fixtures passed, and an injected failing fixture
+  propagated exit status 1. An interpreter stub that cannot import pytest
+  returned exit status 1 before operational checks and printed the setup command.
+- This covers the test step and its prerequisite check. Private database and
+  dashboard checks were outside the validation. Recheck the affected cases
+  if the interpreter preflight, working directory, or test invocation changes.
+
 ## Upload branch integration and CI repair
 
 - Integrated the existing upload history through `18917a9` on top of

@@ -18,6 +18,11 @@ DEFAULT_VENV_DIR="/Users/edward/python-envs/onejournal-env"
 VENV_DIR="${ONEJOURNAL_VENV_DIR:-${VIRTUAL_ENV:-$DEFAULT_VENV_DIR}}"
 PRIVATE_DIR="${ONEJOURNAL_PRIVATE_DIR:-$HOME/.onejournal}"
 PY="${ONEJOURNAL_PYTHON:-$VENV_DIR/bin/python}"
+# Keep relative interpreter paths valid when the test step enters PROJECT_DIR.
+case "$PY" in
+  /*) ;;
+  */*) PY="$PWD/$PY" ;;
+esac
 
 fail_count=0
 
@@ -65,6 +70,12 @@ check_file_not_contains() {
     echo "OK   $label: forbidden pattern absent"
   fi
 }
+
+if ! "$PY" -c 'import pytest' >/dev/null 2>&1; then
+  printf 'FAIL the selected Python cannot import pytest. Install the test lock in the validation environment:\n' >&2
+  printf '  %q -m pip install -r %q\n' "$PY" "$PROJECT_DIR/requirements-test.lock" >&2
+  exit 1
+fi
 
 echo "===== OneJournal baseline check ====="
 echo "PROJECT_DIR=$PROJECT_DIR"
@@ -655,11 +666,14 @@ fi
 echo
 echo "===== Automated Tests ====="
 check_path "tests/README.md" "$PROJECT_DIR/tests/README.md"
-if "$PY" -m unittest discover -s "$PROJECT_DIR/tests" -p "test_*.py" -v >/tmp/onejournal_unittest.out 2>&1; then
+if (
+  cd "$PROJECT_DIR" &&
+    PYTHONPATH="$PWD/src${PYTHONPATH:+:$PYTHONPATH}" PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 \
+      "$PY" -m pytest -q tests
+); then
   echo "OK   automated test suite"
 else
   echo "FAIL automated test suite"
-  cat /tmp/onejournal_unittest.out
   fail_count=$((fail_count + 1))
 fi
 

@@ -197,9 +197,12 @@ The exact setup contract and dependency-update process are documented in
 
 ## Validation
 
-Run clean-checkout validation without private broker data or a runtime journal:
+Install the pinned test runner in the selected development or validation
+environment, then run clean-checkout validation without private broker data or
+a runtime journal:
 
 ```bash
+python -m pip install -r requirements-test.lock
 ./bin/onejournal_ci.sh
 ```
 
