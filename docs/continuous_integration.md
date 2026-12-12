@@ -17,7 +17,8 @@ The command runs:
 - locked-environment dependency consistency and import checks
 - Python compilation for current application, journal, CI, and test code
 - tracked-file guards for secrets and private/runtime artifacts
-- the automated unit, integration, contract, and regression suite
+- the automated unit, integration, contract, and regression suite, including
+  both unittest classes and pytest-style tests
 - normalized-fill, manual-fill, trade-episode, and dashboard-payload contract
   checks against committed synthetic fixtures
 
@@ -35,10 +36,8 @@ The workflow has read-only repository permission, receives no project secrets,
 and sets a 15-minute job timeout. Concurrent checks for a superseded branch
 revision are cancelled.
 
-No Git remote is currently configured in this local repository. The workflow
-will become active if the repository is connected to GitHub. The underlying
-`bin/onejournal_ci.sh` command remains usable by another CI provider without
-changing the validation contract.
+The GitHub workflow installs the hosted runtime lock and the separate test
+runner lock. The same command can run with another CI provider.
 
 ## Guard behavior
 
@@ -59,11 +58,14 @@ private environment and token locations defined by the project contracts.
 
 ## Local validation
 
-Activate an environment installed from `requirements.lock`, install the local
-package, and run:
+Use a development environment with the local package and the test runner
+installed. To match CI's dependency set, install from both
+`requirements-hosted.lock` and `requirements-test.lock` in that environment:
 
 ```bash
-./bin/onejournal_ci.sh
+python -m pip install -r requirements-hosted.lock -r requirements-test.lock
+python -m pip install --no-deps --no-build-isolation -e .
+ONEJOURNAL_PYTHON=python ./bin/onejournal_ci.sh
 ```
 
 Expected final line:

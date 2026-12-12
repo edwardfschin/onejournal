@@ -6,8 +6,9 @@ The initial test suite locks the behavior that is implemented and validated
 today. It does not imply that preview trade grouping is the final lifecycle or
 that gross cashflow is P&L.
 
-The suite uses Python's standard-library `unittest` runner to keep the early
-foundation simple and dependency-free.
+The clean-checkout suite uses the pinned pytest runner to collect both
+unittest classes and pytest-style tests. See
+[continuous integration](../docs/continuous_integration.md) for setup.
 
 ## Test layers
 
@@ -114,13 +115,7 @@ APIs, or order APIs.
 From the repository root with `PYTHONPATH=.:src` (or via `./bin/onejournal_ci.sh`):
 
 ```bash
-PYTHONPATH=.:src python3 -m unittest discover -s tests -p "test_*.py" -v
-```
-
-The full baseline also runs this suite:
-
-```bash
-./bin/onejournal_ci.sh
+PYTHONPATH=.:src PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python -m pytest -q tests
 ```
 
 The clean-checkout CI entry point also runs this suite together with dependency,

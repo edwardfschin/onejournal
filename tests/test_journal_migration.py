@@ -19,6 +19,7 @@ from scripts.journal.init_journal_db import init_schema
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 MIGRATIONS_DIR = PROJECT_ROOT / "scripts" / "journal" / "migrations"
+LATEST_RELEASED_VERSION = 30
 MIGRATION_0002_RELEASED_CHECKSUM = (
     "523b5614334f32e2fd41783b58b0eac974456348613bb612ac0c2befc7524ba4"
 )
@@ -107,58 +108,10 @@ class JournalMigrationTests(unittest.TestCase):
             self.assertIn("phase1_reporting_api_audit_events", tables)
 
             rows = con.execute("SELECT version, status FROM schema_migrations ORDER BY version").fetchall()
-            self.assertEqual(rows[0][0], "0001")
-            self.assertEqual(rows[0][1], "applied")
-            self.assertEqual(rows[1][0], "0002")
-            self.assertEqual(rows[1][1], "applied")
-            self.assertEqual(rows[2][0], "0003")
-            self.assertEqual(rows[2][1], "applied")
-            self.assertEqual(rows[3][0], "0004")
-            self.assertEqual(rows[3][1], "applied")
-            self.assertEqual(rows[4][0], "0005")
-            self.assertEqual(rows[4][1], "applied")
-            self.assertEqual(rows[5][0], "0006")
-            self.assertEqual(rows[5][1], "applied")
-            self.assertEqual(rows[6][0], "0007")
-            self.assertEqual(rows[6][1], "applied")
-            self.assertEqual(rows[7][0], "0008")
-            self.assertEqual(rows[7][1], "applied")
-            self.assertEqual(rows[8][0], "0009")
-            self.assertEqual(rows[8][1], "applied")
-            self.assertEqual(rows[9][0], "0010")
-            self.assertEqual(rows[9][1], "applied")
-            self.assertEqual(rows[10][0], "0011")
-            self.assertEqual(rows[10][1], "applied")
-            self.assertEqual(rows[11][0], "0012")
-            self.assertEqual(rows[11][1], "applied")
-            self.assertEqual(rows[12][0], "0013")
-            self.assertEqual(rows[12][1], "applied")
-            self.assertEqual(rows[13][0], "0014")
-            self.assertEqual(rows[13][1], "applied")
-            self.assertEqual(rows[14][0], "0015")
-            self.assertEqual(rows[14][1], "applied")
-            self.assertEqual(rows[15][0], "0016")
-            self.assertEqual(rows[15][1], "applied")
-            self.assertEqual(rows[16][0], "0017")
-            self.assertEqual(rows[16][1], "applied")
-            self.assertEqual(rows[17][0], "0018")
-            self.assertEqual(rows[17][1], "applied")
-            self.assertEqual(rows[18][0], "0019")
-            self.assertEqual(rows[18][1], "applied")
-            self.assertEqual(rows[19][0], "0020")
-            self.assertEqual(rows[19][1], "applied")
-            self.assertEqual(rows[20][0], "0021")
-            self.assertEqual(rows[20][1], "applied")
-            self.assertEqual(rows[21][0], "0022")
-            self.assertEqual(rows[21][1], "applied")
-            self.assertEqual(rows[22][0], "0023")
-            self.assertEqual(rows[22][1], "applied")
-            self.assertEqual(rows[23][0], "0024")
-            self.assertEqual(rows[23][1], "applied")
-            self.assertEqual(rows[24][0], "0025")
-            self.assertEqual(rows[24][1], "applied")
-            self.assertEqual(rows[25][0], "0026")
-            self.assertEqual(rows[25][1], "applied")
+            self.assertEqual(
+                rows,
+                [(f"{version:04d}", "applied") for version in range(1, LATEST_RELEASED_VERSION + 1)],
+            )
 
             fill_columns = {
                 row[1]: row[2]
@@ -273,7 +226,7 @@ class JournalMigrationTests(unittest.TestCase):
             self.db_path,
             migrations_dir=MIGRATIONS_DIR,
         )
-        self.assertEqual(resulting_version, 26)
+        self.assertEqual(resulting_version, LATEST_RELEASED_VERSION)
         with duckdb.connect(str(self.db_path), read_only=True) as con:
             snapshot_columns = {
                 row[1]: row[2]
@@ -448,7 +401,7 @@ class JournalMigrationTests(unittest.TestCase):
 
         with duckdb.connect(str(self.db_path), read_only=True) as con:
             count = con.execute("SELECT COUNT(*) FROM schema_migrations").fetchone()[0]
-            self.assertEqual(count, 26)
+            self.assertEqual(count, LATEST_RELEASED_VERSION)
 
     def test_migration_0005_backfills_existing_reviews_from_version_0002(self) -> None:
         apply_schema_migrations(
@@ -485,7 +438,7 @@ class JournalMigrationTests(unittest.TestCase):
             self.db_path,
             migrations_dir=MIGRATIONS_DIR,
         )
-        self.assertEqual(resulting_version, 26)
+        self.assertEqual(resulting_version, LATEST_RELEASED_VERSION)
 
         with duckdb.connect(str(self.db_path), read_only=True) as con:
             rows = con.execute(

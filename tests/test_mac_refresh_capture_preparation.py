@@ -207,7 +207,8 @@ class MacRefreshCapturePreparationTests(unittest.TestCase):
     def test_isolated_runtime_accepts_only_private_no_shared_packages_and_matching_module_origins(self):
         from types import SimpleNamespace
         with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary).resolve()
+            root = Path(temporary).resolve() / "runtime"
+            root.mkdir(mode=0o700)
             python = root / "bin/python3.12"
             configuration = root / "pyvenv.cfg"
             configuration.write_text("include-system-site-packages = false\n")

@@ -30,7 +30,7 @@ def disposable_journal(source):
     wal = Path(str(source) + '.wal')
     if wal.exists():
         raise ValueError('Source has a pending WAL; no checkpoint was attempted.')
-    with tempfile.TemporaryDirectory(prefix='onejournal-activity-', dir='/private/tmp') as directory:
+    with tempfile.TemporaryDirectory(prefix='onejournal-activity-') as directory:
         target = Path(directory) / 'activity-rehearsal.duckdb'
         with duckdb.connect(str(source), read_only=True):
             if wal.exists():

@@ -133,15 +133,12 @@ on it transitively; it is not a direct OneJournal dependency or provider-call
 capability. A future provider connector may add an approved HTTP client or
 provider SDK as its own reviewed dependency.
 
-The automated test suite uses Python's standard-library `unittest` runner, so it
-adds no development-only dependency. Add formatting, analysis, or alternative
-test tools only when their workflow provides a demonstrated benefit and is
-validated.
-
-Run the focused automated suite with:
+The clean-checkout suite includes unittest classes and pytest-style tests.
+Install the pinned test runner in the development environment and run the suite:
 
 ```bash
-PYTHONPATH=.:src python3 -m unittest discover -s tests -p "test_*.py" -v
+python -m pip install -r requirements-test.lock
+PYTHONPATH=.:src PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python -m pytest -q tests
 ```
 
 Run the provider-neutral clean-checkout validation with:

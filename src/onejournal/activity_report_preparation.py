@@ -191,7 +191,7 @@ def _private_parents(path,root):
 def rehearse_recovery(package):
     """Restore only into a new owner-private directory and reproduce the result."""
     manifest = verify_preparation(package)
-    with tempfile.TemporaryDirectory(prefix='onejournal-report-restore-',dir='/private/tmp') as directory:
+    with tempfile.TemporaryDirectory(prefix='onejournal-report-restore-') as directory:
         restored = Path(directory)
         _copy_files(package,restored,set(manifest['sha256'])|{'manifest.json'})
         if verify_preparation(restored)!=manifest:
@@ -224,7 +224,7 @@ def prepare_activity_release(*, source_db, account_binding, raw_root, expected_c
             expected_checkpoint_uid=expected_checkpoint_uid,account_alias=account_alias)
         required = source_digests(copy)
         matched = exact_evidence(evidence_root,required)
-        with tempfile.TemporaryDirectory(prefix='onejournal-report-stage-',dir='/private/tmp') as directory:
+        with tempfile.TemporaryDirectory(prefix='onejournal-report-stage-') as directory:
             stage = Path(directory)
             copy_private(copy,stage/'journal.duckdb')
             private_output(stage/'account-binding.json',binding_bytes)

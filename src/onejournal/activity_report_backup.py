@@ -34,7 +34,7 @@ def restored_backup(image, password, expected=None):
     if plistlib.loads(disk_image(['isencrypted', str(image), '-plist'])).get('encrypted') is not True:
         raise ValueError('The draft recovery image is not encrypted.')
     disk_image(['verify', str(image), '-stdinpass', '-quiet'], password)
-    with tempfile.TemporaryDirectory(prefix='onejournal-draft-restore-', dir='/private/tmp') as folder:
+    with tempfile.TemporaryDirectory(prefix='onejournal-draft-restore-') as folder:
         root = Path(folder)
         mount, restored = root/'mounted', root/'restored'
         mount.mkdir(mode=0o700)
@@ -71,7 +71,7 @@ def create_backup(package, destination, password, *, require_usb=True):
     validate_destination(destination, require_usb=require_usb)
     manifest = verify_preparation(package)
     names = set(manifest['sha256']) | {'manifest.json'}
-    with tempfile.TemporaryDirectory(prefix='onejournal-draft-backup-', dir='/private/tmp') as folder:
+    with tempfile.TemporaryDirectory(prefix='onejournal-draft-backup-') as folder:
         root = Path(folder)
         mount = root/'mounted'
         mount.mkdir(mode=0o700)
