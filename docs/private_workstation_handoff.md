@@ -3,6 +3,39 @@
 `onejournal.private-workstation-handoff.v1` moves owner-private OneJournal state
 between two trusted Macs without treating Git as a private-data transport.
 
+## Acceptance context for workstation handoffs
+
+The 2026-12-11 documentation review reconciled the PNL-03 acceptance references
+with the roadmap and delivery contract. Use the following context when handing
+off this work; do not infer milestone status from an older queue description:
+
+> PNL-03, P1-06 / WEB-W06, and P1-07 / WEB-W07 remain COMPLETE for their
+> accepted private single-owner local-only scopes. The accepted WEB-W07 result
+> is the exact 58-position broker-current snapshot, with cost basis, market
+> value, and reconciled unrealized P&L available for all 58 positions. The
+> earlier FIFO result, with 48 eligible and 10 unavailable positions and no
+> complete portfolio total, remains separate historical evidence. It is not a
+> replacement for the broker-current acceptance and does not establish complete
+> realized P&L or missing lot history. Preserve per-metric completeness,
+> fail-closed unavailable states, as-of/source lineage, and the recorded scope.
+> Visual polish remains separate enhancement work. This context does not reopen
+> accepted milestones or authorize calculations, migrations, provider calls,
+> private-data transfers, runtime changes, or hosted/VPS work.
+
+The authoritative status and scope remain in
+[`onejournal_product_roadmap.md`](onejournal_product_roadmap.md) and
+[`production_web_delivery_contract.md`](production_web_delivery_contract.md).
+The distinct financial views are defined in
+[`broker_current_position_valuation_contract.md`](broker_current_position_valuation_contract.md)
+and [`bounded_pnl03_valuation_contract.md`](bounded_pnl03_valuation_contract.md).
+The review reused the existing private acceptance decision, matching result
+identity/fingerprint and manifest checksums; no application tests were rerun.
+
+For the currently approved travel/testing profile, the iMac remains
+authoritative. The MacBook travel/test copy and private vault remain separate;
+a context handoff does not authorize sync-back or an authority transfer. The
+operational transfer procedure below requires its own explicit authorization.
+
 ## Safety model
 
 The operator is deliberately one-way and explicit. `push` means this Mac is the
