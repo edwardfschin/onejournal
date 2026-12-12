@@ -19,6 +19,30 @@ here only when the listed code hashes and conditions match.
   dashboard checks were outside the validation. Recheck the affected cases
   if the interpreter preflight, working directory, or test invocation changes.
 
+## 2026-12-12 — legacy dashboard position authority
+
+- **Baseline and scope:** `cb7540fec0d1857b7fbe7edcc63dd783e3995d67` with the
+  local PNL-08 slice. The tests use fixture imports into temporary DuckDB files.
+  The position producer SHA-256 is
+  `1edcc4ca2c3d6fc438a035a5416ac3a0c4d4ebd4ffc0544a51656689d0f615b2`.
+  The fixture test file SHA-256 is
+  `db06f3ec4d098aa7dc0aa94949d2f038694763a9468d990560da596c8c7f2c59`.
+- **Focused regression:** `python -B -m unittest discover -s tests -p
+  'test_journal_pipeline.py'` with `PYTHONPATH=src` passed all 15 cases.
+  The tests prove that import-derived prices are withheld from the dashboard,
+  including the position, account rollup and exposure paths. The position
+  quality check reports the authority gap for empty and nonempty diagnostics.
+- **Broader regression:** `bin/onejournal_ci.sh` in a temporary Python 3.13
+  environment using the hosted and test locks returned 831 passed, 8 skipped,
+  and 8 Mac-specific failures. The eight affected cases all passed on targeted
+  rerun after editable package installation and allowing loopback sockets and
+  temporary native disk images. The repository guard and all four synthetic
+  contract commands passed. No private inputs were used.
+- **Reuse boundary:** repeat the affected check if the prototype position input,
+  payload fields, or consumer quality handling changes. This evidence covers
+  the legacy dashboard fixture path. Live application behavior, complete
+  PNL-08 conformance, and historical portfolio snapshots need their own checks.
+
 ## Upload branch integration and CI repair
 
 - Integrated the existing upload history through `18917a9` on top of

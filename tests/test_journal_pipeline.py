@@ -97,7 +97,7 @@ class JournalPipelineIntegrationTests(unittest.TestCase):
         payload = build_payload(self.db_path, "2026-06-02")
         self.assertEqual(payload["metadata"]["source"], "duckdb")
         self.assertEqual(payload["metadata"]["auto_trade"], "disabled")
-        self.assertEqual(payload["metadata"]["quality"]["overall_status"], "valid")
+        self.assertEqual(payload["metadata"]["quality"]["overall_status"], "incomplete")
         self.assertEqual(payload["metadata"]["trade_summary_status"]["gross_cashflow"], "valid")
         self.assertEqual(payload["metadata"]["trade_summary_status"]["realized_pnl_by_currency"], "valid")
         self.assertEqual(payload["metadata"]["trade_summary_status"]["unrealized_pnl_by_currency"], "unavailable")
@@ -117,7 +117,7 @@ class JournalPipelineIntegrationTests(unittest.TestCase):
         self.assertEqual(payload["performance"]["trade_counts"], {"closed_trades": 0, "total_scope_groups": 12})
         self.assertEqual(payload["performance"]["currency"]["total_realized_pnl_by_currency"], {"USD": "0.00"})
         self.assertEqual(payload["performance"]["currency"]["total_unrealized_pnl_by_currency"], {"USD": None})
-        self.assertEqual(payload["performance"]["currency"]["exposure_by_currency"], {"USD": "10004.15"})
+        self.assertEqual(payload["performance"]["currency"]["exposure_by_currency"], {"USD": None})
         self.assertEqual(payload["performance"]["returns_by_currency"]["status"], "unavailable")
         self.assertEqual(
             payload["performance"]["returns_by_currency"]["reason"],
@@ -163,9 +163,18 @@ class JournalPipelineIntegrationTests(unittest.TestCase):
             asof=date(2026, 1, 1),
         )
 
+        with duckdb.connect(str(self.db_path), read_only=True) as con:
+            self.assertEqual(
+                con.execute("SELECT market_price, market_value FROM normalized_positions").fetchall(),
+                [(Decimal("10.00"), Decimal("10.00"))],
+            )
+
         payload_day1 = build_payload(self.db_path, "2026-01-01")
-        self.assertEqual(payload_day1["metadata"]["quality"]["checks"]["positions"]["status"], "valid")
-        self.assertEqual(payload_day1["metadata"]["quality"]["checks"]["positions"]["position_count"], 1)
+        positions_quality = payload_day1["metadata"]["quality"]["checks"]["positions"]
+        self.assertEqual(positions_quality["status"], "unavailable")
+        self.assertEqual(positions_quality["position_count"], 1)
+        self.assertEqual(positions_quality["unavailable_count"], 1)
+        self.assertEqual(positions_quality["reason_code"], "canonical_position_evidence_missing")
         self.assertEqual(payload_day1["open_positions"], [
             {
                 "position_uid": payload_day1["open_positions"][0]["position_uid"],
@@ -183,8 +192,8 @@ class JournalPipelineIntegrationTests(unittest.TestCase):
                 "quantity": "1.00",
                 "direction": "LONG",
                 "average_cost": "10.00",
-                "market_price": "10.00",
-                "market_value": "10.00",
+                "market_price": None,
+                "market_value": None,
                 "cost_basis": "10.00",
                 "realized_pnl": None,
                 "unrealized_pnl": None,
@@ -199,7 +208,7 @@ class JournalPipelineIntegrationTests(unittest.TestCase):
                 "source_account_id": "DEMO_ACCOUNT",
                 "currency": "USD",
                 "position_count": 1,
-                "market_value": "10.00",
+                "market_value": None,
                 "cost_basis": "10.00",
                 "realized_pnl": "0.00",
                 "asof": "2026-01-01",
@@ -218,8 +227,11 @@ class JournalPipelineIntegrationTests(unittest.TestCase):
         )
 
         payload_day2 = build_payload(self.db_path, "2026-01-02")
-        self.assertEqual(payload_day2["metadata"]["quality"]["checks"]["positions"]["status"], "valid")
-        self.assertEqual(payload_day2["metadata"]["quality"]["checks"]["positions"]["position_count"], 0)
+        positions_quality = payload_day2["metadata"]["quality"]["checks"]["positions"]
+        self.assertEqual(positions_quality["status"], "unavailable")
+        self.assertEqual(positions_quality["position_count"], 0)
+        self.assertEqual(positions_quality["unavailable_count"], 0)
+        self.assertEqual(positions_quality["reason_code"], "canonical_position_evidence_missing")
         self.assertEqual(payload_day2["open_positions"], [])
         self.assertEqual(payload_day2["portfolio_snapshots"], [])
         self.assertEqual(payload_day2["trade_summary"]["realized_pnl_by_currency"], {"USD": "2.00"})

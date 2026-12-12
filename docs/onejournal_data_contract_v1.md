@@ -366,6 +366,13 @@ Minimum top-level sections:
 The section is reproducible by requested as-of date by selecting the latest
 normalized position snapshot per position identity where `position.asof_date <= requested_asof`.
 - Closed positions with zero quantity are intentionally omitted from this section.
+- In the DB-backed prototype dashboard, the position rows and account rollups
+  are import diagnostics. The `positions` quality check reports `unavailable`,
+  the diagnostic row count, and `canonical_position_evidence_missing`, including
+  when there are no diagnostic rows. The latest fill price is execution evidence.
+  The producer leaves market price, market value, position unrealized P&L, and
+  currency exposure from those rows null. The accepted broker-current Portfolio
+  API has a separate source and release authorization.
 
 ## Metrics v1
 
