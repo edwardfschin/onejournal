@@ -23,6 +23,10 @@ here only when the listed code hashes and conditions match.
   loopback checks. These results cover source integration and CI behavior.
   Recheck the affected cases if the runner, fixtures, staging path, migration
   sequence, or upload contracts change.
+- The first integrated GitHub run `48920338441` exposed one stale concurrency
+  test after the upload switched the report lock to an `RLock`. The updated
+  test passed on the Mac and confirms that concurrent report reads and audit
+  writes hold the same lock on the request thread.
 
 ## 2026-10-16 — combined upload Mac installation and activation
 
