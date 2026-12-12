@@ -227,7 +227,10 @@ def _render_quality_status(metadata: dict[str, Any], payload_source: str) -> Non
 
     if isinstance(checks, dict) and checks:
         with st.expander("Quality checks", expanded=overall_status != "valid"):
-            for check_name in ("import", "asof", "pnl"):
+            check_names = ["import", "asof", "pnl"]
+            if "positions" in checks:
+                check_names.append("positions")
+            for check_name in check_names:
                 check = checks.get(check_name, {})
                 status = str(check.get("status", "unavailable"))
                 if status not in QUALITY_STATES:
