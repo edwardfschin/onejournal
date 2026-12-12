@@ -373,6 +373,13 @@ normalized position snapshot per position identity where `position.asof_date <= 
   The producer leaves market price, market value, position unrealized P&L, and
   currency exposure from those rows null. The accepted broker-current Portfolio
   API has a separate source and release authorization.
+- The prototype position diagnostics preserve a blank currency as null and
+  report `missing_currency_count` in the position quality check. A position
+  without a currency keeps its identity and quantity, with monetary values
+  withheld. It contributes to no currency bucket, and monetary totals for its
+  account remain null while currency coverage is incomplete. A missing amount
+  within a known currency also keeps the corresponding total null. Explicit
+  zero amounts remain numeric evidence.
 
 ## Metrics v1
 

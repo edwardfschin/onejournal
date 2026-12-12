@@ -513,3 +513,20 @@ here only when the listed code hashes and conditions match.
   source bundles, account and position bindings, active journal revision and
   freshness policy match. A newly authorized live action or changed evidence
   needs its smallest affected check, not another full rehearsal by default.
+
+## 2026-12-12 — legacy dashboard position missing values
+
+- Baseline `a804575`. Producer SHA-256
+  `b31e4615de4402d86bdadbf3ffc617cd129421a5497a655252f0a6c8cf3d863f`;
+  fixture test SHA-256
+  `8d79f8492db1e7a5d6281ff31f9b8e6b4d52cd9273a170b456e6e287967262ef`.
+- With `PYTHONPATH=src`, ran `python -B -m pytest -q
+  tests/test_journal_pipeline.py tests/test_dashboard_payload.py
+  tests/test_rebuild_pnl_allocations.py` in the existing locked Python 3.13
+  environment. All 26 tests passed. The new synthetic DuckDB regression covers
+  explicit zero, a missing realized amount in a known currency, and a blank
+  position currency in an otherwise populated account. Repository guard and
+  whitespace checks passed.
+- The evidence covers legacy position diagnostics and their account rollups.
+  Recheck the affected scope if position input or aggregate null semantics
+  change. The accepted Portfolio API and live journal were outside this check.
