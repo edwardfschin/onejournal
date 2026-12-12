@@ -211,14 +211,13 @@ def _build_open_positions(
 
     payload_positions: list[dict[str, Any]] = []
     for row in rows:
-        quantity = row["quantity"] if row["quantity"] is not None else Decimal("0")
+        quantity = row["quantity"]
         if quantity == 0:
             continue
-        direction = "FLAT"
-        if quantity > 0:
-            direction = "LONG"
-        elif quantity < 0:
-            direction = "SHORT"
+        direction = None if quantity is None else ("LONG" if quantity > 0 else "SHORT")
+        currency = (row["currency"] or "").strip().upper() or None
+        average_cost = row["average_cost"] if currency is not None else None
+        cost_basis = quantity * average_cost if quantity is not None and average_cost is not None else None
 
         payload_positions.append({
             "position_uid": row["position_uid"],
@@ -233,18 +232,16 @@ def _build_open_positions(
             "expiry": _format_optional_datetime(row["expiry"]),
             "strike": _optional_decimal_to_string(row.get("strike")),
             "multiplier": _optional_decimal_to_string(row.get("multiplier")),
-            "quantity": _decimal_to_string(quantity),
+            "quantity": _optional_decimal_to_string(quantity),
             "direction": direction,
-            "average_cost": _decimal_to_string(row.get("average_cost")),
+            "average_cost": _optional_decimal_to_string(average_cost),
             # Per-import position rows are diagnostic. They carry no approved mark.
             "market_price": None,
             "market_value": None,
-            "cost_basis": _decimal_to_string(
-                Decimal(str(quantity)) * Decimal(str(row["average_cost"] or 0))
-            ),
-            "realized_pnl": _optional_decimal_to_string(row.get("realized_pnl")),
+            "cost_basis": _optional_decimal_to_string(cost_basis),
+            "realized_pnl": _optional_decimal_to_string(row["realized_pnl"] if currency else None),
             "unrealized_pnl": None,
-            "currency": row["currency"] or "USD",
+            "currency": currency,
             "fetched_at": _format_optional_datetime(row["fetched_at"]),
             "raw_path": row.get("raw_path"),
         })
@@ -254,16 +251,18 @@ def _build_open_positions(
 
 def _build_portfolio_snapshots(open_positions: list[dict[str, Any]]) -> list[dict[str, Any]]:
     by_key: dict[tuple[str, str, str], dict[str, Any]] = {}
+    accounts_with_missing_currency: set[tuple[str, str]] = set()
     for row in open_positions:
-        key = (
-            str(row["source_broker"]),
-            str(row["source_account_id"]),
-            str(row["currency"]),
-        )
+        account = (str(row["source_broker"]), str(row["source_account_id"]))
+        currency = row["currency"]
+        if currency is None:
+            accounts_with_missing_currency.add(account)
+            continue
+        key = (*account, currency)
         state = by_key.setdefault(
             key,
             {
-                "positions": Decimal("0"),
+                "positions": 0,
                 "cost_basis": Decimal("0"),
                 "realized_pnl": Decimal("0"),
                 "asof": None,
@@ -272,8 +271,13 @@ def _build_portfolio_snapshots(open_positions: list[dict[str, Any]]) -> list[dic
         )
 
         state["positions"] += 1
-        state["cost_basis"] += Decimal(str(row.get("cost_basis") or 0))
-        state["realized_pnl"] += Decimal(str(row.get("realized_pnl") or 0))
+        for field in ("cost_basis", "realized_pnl"):
+            amount = row[field]
+            state[field] = (
+                state[field] + Decimal(amount)
+                if state[field] is not None and amount is not None
+                else None
+            )
         if (
             state["asof"] is None
             or (row.get("asof") is not None and row["asof"] > state["asof"])
@@ -284,6 +288,7 @@ def _build_portfolio_snapshots(open_positions: list[dict[str, Any]]) -> list[dic
 
     snapshots: list[dict[str, Any]] = []
     for (source_broker, source_account_id, currency), state in sorted(by_key.items()):
+        complete_currency_scope = (source_broker, source_account_id) not in accounts_with_missing_currency
         snapshots.append(
             {
                 "source_broker": source_broker,
@@ -291,8 +296,8 @@ def _build_portfolio_snapshots(open_positions: list[dict[str, Any]]) -> list[dic
                 "currency": currency,
                 "position_count": int(state["positions"]),
                 "market_value": None,
-                "cost_basis": _decimal_to_string(state["cost_basis"]),
-                "realized_pnl": _decimal_to_string(state["realized_pnl"]),
+                "cost_basis": _optional_decimal_to_string(state["cost_basis"] if complete_currency_scope else None),
+                "realized_pnl": _optional_decimal_to_string(state["realized_pnl"] if complete_currency_scope else None),
                 "asof": state["asof"],
                 "fetched_at": _format_optional_datetime(state.get("fetched_at")),
                 "unrealized_pnl": None,
@@ -486,7 +491,9 @@ def _build_performance_metrics(
     )
     profit_factor = _safe_divide(gross_gain, gross_loss_abs)
 
-    exposure_currency_totals = dict.fromkeys(row["currency"] for row in open_positions)
+    exposure_currency_totals = dict.fromkeys(
+        row["currency"] for row in open_positions if row["currency"] is not None
+    )
 
     holding_days = _build_open_position_time_series(fills)
     avg_holding_days = _average(holding_days)
@@ -533,6 +540,7 @@ def _build_dataset_quality(
     *,
     unmatched_close_count: int,
     position_count: int,
+    position_missing_currency_count: int,
     unrealized_available: bool,
     current_pnl_run_id: str | None,
     allocated_lifecycle_event_count: int,
@@ -693,6 +701,7 @@ def _build_dataset_quality(
                 "status": "unavailable",
                 "position_count": int(position_count),
                 "unavailable_count": int(position_count),
+                "missing_currency_count": position_missing_currency_count,
                 "reason_code": "canonical_position_evidence_missing",
                 "reason": "Only per-import position diagnostics are available in this payload.",
             },
@@ -829,6 +838,7 @@ def build_payload(db_path: Path, asof: str) -> dict[str, Any]:
             asof_date,
             unmatched_close_count=unmatched_close_fill_count,
             position_count=len(open_positions),
+            position_missing_currency_count=sum(row["currency"] is None for row in open_positions),
             unrealized_available=all(
                 value is not None for value in pnl_result.total_unrealized_pnl_by_currency.values()
             ),

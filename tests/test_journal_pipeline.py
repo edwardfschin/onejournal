@@ -210,7 +210,7 @@ class JournalPipelineIntegrationTests(unittest.TestCase):
                 "position_count": 1,
                 "market_value": None,
                 "cost_basis": "10.00",
-                "realized_pnl": "0.00",
+                "realized_pnl": None,
                 "asof": "2026-01-01",
                 "fetched_at": payload_day1["portfolio_snapshots"][0]["fetched_at"],
                 "unrealized_pnl": None,
@@ -235,6 +235,45 @@ class JournalPipelineIntegrationTests(unittest.TestCase):
         self.assertEqual(payload_day2["open_positions"], [])
         self.assertEqual(payload_day2["portfolio_snapshots"], [])
         self.assertEqual(payload_day2["trade_summary"]["realized_pnl_by_currency"], {"USD": "2.00"})
+
+    def test_position_diagnostics_preserve_explicit_zero_and_withhold_incomplete_totals(self) -> None:
+        import_to_db(self.db_path, FILLS_FIXTURE, REVIEWS_FIXTURE, replace=True, asof=date(2026, 6, 2))
+        with duckdb.connect(str(self.db_path)) as con:
+            position_ids = con.execute(
+                "SELECT position_uid FROM normalized_positions WHERE quantity <> 0 ORDER BY position_uid"
+            ).fetchall()
+            self.assertGreaterEqual(len(position_ids), 2)
+            affected_position = position_ids[0][0]
+            con.execute("UPDATE normalized_positions SET realized_pnl = 0 WHERE quantity <> 0")
+
+        complete = build_payload(self.db_path, "2026-06-02")
+        (snapshot,) = complete["portfolio_snapshots"]
+        self.assertEqual(snapshot["realized_pnl"], "0.00")
+        self.assertIsNotNone(snapshot["cost_basis"])
+
+        with duckdb.connect(str(self.db_path)) as con:
+            con.execute("UPDATE normalized_positions SET realized_pnl = NULL WHERE position_uid = ?", [affected_position])
+
+        missing_amount = build_payload(self.db_path, "2026-06-02")
+        (snapshot,) = missing_amount["portfolio_snapshots"]
+        self.assertIsNone(snapshot["realized_pnl"])
+        self.assertIsNotNone(snapshot["cost_basis"])
+
+        with duckdb.connect(str(self.db_path)) as con:
+            con.execute("UPDATE normalized_positions SET currency = '  ' WHERE position_uid = ?", [affected_position])
+
+        missing_currency = build_payload(self.db_path, "2026-06-02")
+        affected = next(row for row in missing_currency["open_positions"] if row["position_uid"] == affected_position)
+        self.assertIsNotNone(affected["quantity"])
+        self.assertIsNone(affected["currency"])
+        self.assertIsNone(affected["average_cost"])
+        self.assertIsNone(affected["cost_basis"])
+        self.assertEqual(missing_currency["metadata"]["quality"]["checks"]["positions"]["missing_currency_count"], 1)
+        (snapshot,) = missing_currency["portfolio_snapshots"]
+        self.assertEqual(snapshot["currency"], "USD")
+        self.assertEqual(snapshot["position_count"], len(position_ids) - 1)
+        self.assertIsNone(snapshot["cost_basis"])
+        self.assertIsNone(snapshot["realized_pnl"])
 
     def test_performance_metrics_compute_closed_trade_metrics(self) -> None:
         closed_fills_csv = Path(self.temp_dir.name) / "closed_pnl_fills.csv"
