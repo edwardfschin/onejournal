@@ -16,7 +16,8 @@ from io import StringIO
 import json
 from pathlib import Path
 import stat
-from threading import Lock
+from threading import RLock
+from functools import wraps
 from typing import Any, Literal
 from uuid import UUID, uuid4
 
@@ -42,6 +43,7 @@ from onejournal.journal.domain import (
     get_current_entry_revision,
     revise_entry,
     save_review,
+    table_exists,
     utc_now_naive,
 )
 from onejournal.journal.broker_current_position_valuation_repository import (
@@ -378,6 +380,9 @@ def create_local_owner_journal_app(
     ) = None,
     reporting_authorization: ReportingReleaseAuthorization | None = None,
     refresh_requests=None,
+    manual_capture_intake=None,
+    manual_capture_save_journal: bool = False,
+    manual_capture_publish_financials: bool = False,
 ) -> FastAPI:
     """Build the private app with a server-selected, existing journal database.
 
@@ -574,6 +579,44 @@ def create_local_owner_journal_app(
     )
     from onejournal.refresh_requests import register_routes
     register_routes(app, refresh_requests)
+    from onejournal.manual_capture_upload import register_manual_capture_routes
+    if type(manual_capture_save_journal) is not bool:
+        raise ValueError('Manual Journal saving must be explicitly enabled or disabled.')
+    if manual_capture_save_journal and (manual_capture_intake is None or isinstance(db_path, PostgresTarget)):
+        raise ValueError('Manual Journal saving requires a configured Mac capture intake.')
+    db_lock = RLock()
+    register_manual_capture_routes(app, manual_capture_intake,
+        journal_db=db_path if manual_capture_save_journal else None, db_lock=db_lock)
+    from onejournal.manual_financial_refresh import (
+        FinancialUploadPublisher, portfolio_response, register_financial_upload_routes,
+    )
+    if type(manual_capture_publish_financials) is not bool:
+        raise ValueError('Automatic financial publication must be explicitly enabled or disabled.')
+    if manual_capture_publish_financials and not (
+            manual_capture_save_journal and reporting_authorization and broker_current_authorization):
+        raise ValueError('Automatic publication requires the configured Mac Journal and financial releases.')
+    publisher = FinancialUploadPublisher(manual_capture_intake, reporting_authorization) if manual_capture_publish_financials else None
+    register_financial_upload_routes(app, publisher, db=db_path, db_lock=db_lock)
+
+    def refresh_financials():
+        nonlocal reporting_release, broker_current_response
+        if publisher is not None:
+            selected = publisher.selected_release(db_path)
+            if selected != reporting_release:
+                response = portfolio_response(db_path, selected)
+                reporting_release, broker_current_response = selected, response
+
+    # On restart use only releases bound to this explicitly enabled policy.
+    refresh_financials()
+
+    def financial_read(function):
+        @wraps(function)
+        def serialized(*args, **kwargs):
+            # One response/CSV cannot mix old and new financial releases.
+            with db_lock:
+                refresh_financials()
+                return function(*args, **kwargs)
+        return serialized
     vertical_groups = load_schwab_vertical_presentation_groups(db_path)
     vertical_group_by_episode = {
         member.episode_uid: group
@@ -584,6 +627,29 @@ def create_local_owner_journal_app(
     lifecycle_story_by_episode = {
         story.episode_uid: story for story in lifecycle_stories
     }
+    def activity_head():
+        with connect(db_path, read_only=True) as con:
+            if not table_exists(con, 'incremental_activity_imports'):
+                return ()
+            return tuple(con.execute('''SELECT source_broker,source_account_id,max(import_sequence)
+                FROM incremental_activity_imports GROUP BY source_broker,source_account_id
+                ORDER BY source_broker,source_account_id''').fetchall())
+
+    presentation_head = activity_head()
+
+    def refresh_presentations():
+        nonlocal presentation_head, vertical_groups, lifecycle_stories
+        head = activity_head()
+        if head == presentation_head:
+            return
+        groups = load_schwab_vertical_presentation_groups(db_path)
+        stories = load_schwab_lifecycle_presentations(db_path)
+        vertical_groups, lifecycle_stories = groups, stories
+        vertical_group_by_episode.clear()
+        vertical_group_by_episode.update({m.episode_uid:g for g in groups for m in g.members})
+        lifecycle_story_by_episode.clear()
+        lifecycle_story_by_episode.update({s.episode_uid:s for s in stories})
+        presentation_head = head
 
     def relevant_vertical_groups(
         episode_uids: set[str],
@@ -606,13 +672,12 @@ def create_local_owner_journal_app(
     def open_db(*, read_only: bool = False) -> duckdb.DuckDBPyConnection:
         return connect(db_path, read_only=read_only)
 
-    db_lock = Lock()
-
     @app.get(
         LOCAL_OWNER_CURRENT_PORTFOLIO_API_PATH,
         response_model=BrokerCurrentPositionValuationResponse,
         tags=["local-owner-portfolio"],
     )
+    @financial_read
     def current_portfolio() -> BrokerCurrentPositionValuationResponse:
         if broker_current_response is None:
             raise HTTPException(
@@ -686,6 +751,7 @@ def create_local_owner_journal_app(
             return current_breakdowns(db_path, reporting_release)
 
     @app.get(f"{LOCAL_OWNER_REPORTING_API_PREFIX}/current/accounts", tags=["local-owner-reports"])
+    @financial_read
     def report_current_accounts() -> dict[str, Any]:
         if reporting_release is None:
             raise HTTPException(status_code=503, detail="bounded reporting is unavailable")
@@ -700,6 +766,7 @@ def create_local_owner_journal_app(
         return {"metadata": report_metadata(selection=selection, quality=quality, reason_counts=reasons, current_asof=_valuation.asof), "counts": counts, "accounts": rows}
 
     @app.get(f"{LOCAL_OWNER_REPORTING_API_PREFIX}/current/symbols", tags=["local-owner-reports"])
+    @financial_read
     def report_current_symbols() -> dict[str, Any]:
         if reporting_release is None:
             raise HTTPException(status_code=503, detail="bounded reporting is unavailable")
@@ -714,6 +781,7 @@ def create_local_owner_journal_app(
         return {"metadata": report_metadata(selection=selection, quality=quality, reason_counts=reasons, current_asof=_valuation.asof), "counts": counts, "symbols": rows}
 
     @app.get(f"{LOCAL_OWNER_REPORTING_API_PREFIX}/realized-history", tags=["local-owner-reports"])
+    @financial_read
     def report_realized_history(
         from_date: date = Query(), to_date: date = Query(), account_alias: str | None = Query(default=None, max_length=64), symbol: str | None = Query(default=None, max_length=64)
     ) -> dict[str, Any]:
@@ -732,6 +800,7 @@ def create_local_owner_journal_app(
         return {"metadata": report_metadata(selection=selection, quality=quality, reason_counts=reason_counts), "counts": counts, "items": rows}
 
     @app.get(f"{LOCAL_OWNER_REPORTING_API_PREFIX}/current/positions.csv", tags=["local-owner-reports"])
+    @financial_read
     def report_current_positions_csv() -> Response:
         if reporting_release is None:
             raise HTTPException(status_code=503, detail="bounded reporting is unavailable")
@@ -749,6 +818,7 @@ def create_local_owner_journal_app(
         return report_csv(filename="onejournal-current-positions.csv", fields=fields, rows=rows, selection=selection, counts=counts, quality=quality, reason_counts=reasons)
 
     @app.get(f"{LOCAL_OWNER_REPORTING_API_PREFIX}/realized-history.csv", tags=["local-owner-reports"])
+    @financial_read
     def report_realized_history_csv(from_date: date = Query(), to_date: date = Query(), account_alias: str | None = Query(default=None, max_length=64), symbol: str | None = Query(default=None, max_length=64)) -> Response:
         if reporting_release is None:
             raise HTTPException(status_code=503, detail="bounded reporting is unavailable")
@@ -783,6 +853,7 @@ def create_local_owner_journal_app(
         )
         try:
             with db_lock:
+                refresh_presentations()
                 with open_db(read_only=False) as con:
                     result = search_journal(con, filters, limit=limit)
                     _audit_read(con, action="journal_search", request={"filters": filters.__dict__, "limit": limit})
@@ -800,6 +871,7 @@ def create_local_owner_journal_app(
     @app.get(f"{LOCAL_OWNER_JOURNAL_API_PREFIX}/review-queues", response_model=ReviewQueuesResponse, tags=["local-owner-journal"])
     def review_queues(asof: date | None = Query(default=None)) -> ReviewQueuesResponse:
         with db_lock:
+            refresh_presentations()
             with open_db(read_only=False) as con:
                 queues = build_review_queues(con, asof=asof)
                 _audit_read(con, action="review_queue_read", request={"asof": str(asof) if asof else None})
@@ -818,6 +890,7 @@ def create_local_owner_journal_app(
     @app.get(f"{LOCAL_OWNER_JOURNAL_API_PREFIX}/trades/{{episode_uid}}", response_model=TradeLifecycleResponse, tags=["local-owner-journal"])
     def trade_lifecycle(episode_uid: str) -> TradeLifecycleResponse:
         with db_lock:
+            refresh_presentations()
             with open_db(read_only=False) as con:
                 row = _row(con, f"""
                     WITH latest_lifecycle_states AS (

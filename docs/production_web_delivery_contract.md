@@ -76,14 +76,164 @@ reason; it never becomes zero or an unlabeled estimate.
 ### Import and reconcile safely
 
 The owner can inspect a proposed import, validation result, reconciliation,
-counts, omissions, and failures before any separately authorized write. The web
-experience does not silently refresh provider credentials or bypass operator
-approval boundaries.
+counts, omissions, and failures. During the current Mac testing scope, the
+owner's later choice is automatic publication only when every required financial
+check passes; otherwise the prior release stays active. The web experience
+does not silently refresh provider credentials or bypass operator boundaries.
 
 ### Request fresh broker evidence
 
 The owner's 2026-10-13 direction keeps OneBot as the existing Schwab credential
-owner and defers activation. The prepared Data screen uses the versioned
+owner and defers activation. On 2026-10-14 the owner chose **manual exports**
+over a new website-to-OneBot handoff or moving the Schwab credential to the Mac.
+OneBot and its trading/order capabilities remain unchanged. The website must
+not imply that clicking it contacts Schwab; the useful Mac workflow is to
+accept an explicitly supplied private export, validate it, and update the saved
+release automatically only if the financial checks pass. The owner selected the
+existing checksum-verified OneJournal capture package through a Mac website
+file picker. A generic Schwab website CSV is not an equivalent input and must
+not be silently accepted. Historical backfill remains separate.
+
+The legacy staging/Journal-only file picker accepts only the capture manifest and its exact response
+files. It must not accept a browser-supplied approval or provider-use
+acknowledgement. A separate, owner-private, mode-`0600` approval record in a
+mode-`0700` directory outside Git and the web root binds one manifest SHA-256,
+capture scope, run, approval, owner and owner epoch. The Mac selects that record;
+the browser cannot choose its path or values. The existing provider-use
+acknowledgement, usage policy and account/instrument binding are also Mac-side
+inputs. The optional Mac upload path accepts a bounded JSON request under the
+existing passkey and CSRF protection, rechecks the exact approval, provider use,
+account and package bytes, then stages the unchanged files once in an owner-only
+directory. An exact repeat returns a replay receipt. Staging remains the default.
+The Mac-only `manual_capture_save_journal: true` option additionally connects
+activity uploads to the saved Journal. It must be deliberately enabled for the
+approved live target; adding this option to source does not activate a site. The
+private configuration requires all five server-selected fields:
+`manual_capture_authorization`, `manual_capture_acknowledgement`,
+`manual_capture_usage_policy`, `manual_capture_account_binding`, and
+`manual_capture_staging_root`; an incomplete configuration is rejected. Neither
+package self-checksums nor a user-selected local file confer approval by
+themselves. In this legacy mode a changed package requires a new independent
+approval record. The explicitly opted-in combined financial-upload mode below
+replaces that per-package step with the owner's standing conditional instruction.
+
+### Combined Mac upload and automatic financial publication
+
+The owner's 2026-10-16 instruction approves completing the Mac website upload so
+validation automatically updates the Journal, Portfolio and Reports. The private
+boolean `manual_capture_publish_financials` defaults to false. Enabling it
+requires Journal saving, complete private capture setup and exact existing
+Portfolio/report authorizations. It is Mac-only, not a hosted or broker grant.
+The same request separately received explicit owner approval for installation,
+enablement and restart of the protected local OneJournal site.
+
+The additive `/api/v1/local-owner/financial-upload` v1 boundary accepts **two
+separate groups**: a position manifest/response pair and an activity
+manifest/orders/transactions triplet. Keeping the groups separate avoids their
+identically named manifests colliding. The browser supplies no configuration,
+approval, account selector or provider-use acknowledgement. Existing passkey,
+same-origin and CSRF controls apply. The enabled private setting supplies the
+standing publication instruction; the private capture authority independently
+pins the approved producer owner/epoch. The private terms acknowledgement,
+connection/account and instrument mapping still apply. Self-checksums do not
+authenticate a broker file. This is an owner-supplied, checksum-verified export
+workflow, not a signed Schwab attestation or a website-to-OneBot download.
+
+Impact map and implementation:
+
+- Immutable exported evidence and the existing DuckDB Journal remain the sources
+  of truth. The upstream producer stays external and unchanged.
+- `manual_financial_refresh.py` orchestrates existing adapters, Journal append,
+  quantity reconciliation, valuation and bounded reporting; no financial rules
+  move into the frontend. A bounded worker thread keeps this attended Mac
+  operation off the event loop; no acquisition, scheduler or daemon is added.
+- It prepares the complete update on one disposable copy while holding the
+  shared database lock. Prior reported items must remain identical; historical
+  activation, starting coverage and account scope cannot change. Unknown or
+  unreconciled results stay withheld, not guessed. Portfolio completeness,
+  exact snapshot/activity timing, existing age/precision policy and typed
+  downstream reads must pass. No validation is performed by changing live rows.
+- After these checks, preserve an exact owner-private rollback journal and
+  preparation receipt, flush the closed candidate, then atomically replace the
+  saved journal on the same filesystem. The active release selector is in that
+  same database: a policy-bound accepted release, not an independently rewritten
+  authorization file. No new table or migration is required. All unrelated
+  rows, notes, earlier releases and history travel unchanged in the copy.
+- The private root report authorization scopes the conditional owner instruction.
+  Policy-derived acceptance IDs record that instruction; they do not assert a
+  fresh manual review of each result. Only tagged, validated releases in that
+  root's account/history scope can become active. Portfolio, Reports and CSV
+  readers share the publication lock and reload that selection. A restart
+  selects the same retained release without a config change.
+- Repeating a published pair returns the current selected dates without
+  duplicating records or reactivating an older release. Validation failure
+  leaves the entire live journal unchanged. If confirmation fails after atomic
+  installation, show uncertainty and ask the owner to reload; never falsely
+  promise that saved data is unchanged.
+
+The Data page offers both file selections and one **Upload and update** button,
+then shows Portfolio date, report coverage and withheld counts and rereads saved
+coverage. A normal accepted upload needs no chat approval or site restart.
+Obtaining fresh export packages is still manual; a statement CSV is not accepted
+as equivalent. OneBot, historical backfill, VPS and broker access stay separate.
+Missing/new unsupported instrument mappings or conflicting source evidence cause
+a validation rejection, not an automatic policy change or guessed financial data.
+
+Rollback after an installed update requires stopping the owned site, preserving
+the failed state, restoring its exact pre-install journal with matching release
+configuration, then restarting the retained compatible protected release. The
+pre-install receipt is not proof of completed publication; the active database
+release and returned/read-back response establish completion. Existing encrypted
+recovery procedures include this database and its root authorizations; private
+raw evidence remains a separate recovery scope.
+
+The saved-Journal option requires existing exact migration 0030 and an active
+exact-cutoff history revision. Within the app's existing database lock, the
+importer reuses the validated overlap, identity/correction rules, execution
+reconciliation and lifecycle calculation. It stores new normalized fills and an
+immutable v2 incremental artifact carrying all Journal read-model rows together
+with the checkpoint in one transaction. Missing opening evidence and stale
+position reconciliation stay visibly pending; they do not prevent recording
+confirmed executions or turn into accepted P&L. An error rolls back fills, trade
+view and checkpoint together. An identical upload returns its original receipt;
+it does not repeat its financial effect. Existing notes/reviews are retained;
+an altered grouping that would detach an existing link is held.
+
+Journal search, trade details, review queues and note validation read the latest
+retained activity view only while its original history activation matches.
+Decimal values retain their established types. The saved artifact contains the
+read model so page requests do no financial calculation. The new UI/API receipt
+state `journal_saved` means the saved Journal was updated; `verified_and_staged`
+continues to mean files only. Portfolio/Reports release authorization and the
+position-upload path are unchanged. The v1 ledger remains readable. There is no
+new schema migration, credential connection, broker request or history backfill.
+
+Rollback before activation is to keep `manual_capture_save_journal` false. For a
+failed import the transaction rolls back automatically. For a committed import
+requiring recovery, stop the site and restore the verified pre-import journal
+and matching configuration; retain the failed source package privately. Never
+delete ledger rows or manually advance its checkpoint.
+
+For a separately approved saved Portfolio/Reports update, the activity financial
+preview can take the latest complete, validated broker position snapshot. The
+optional `position-quantity-v1` calculation extension reuses the established
+account-position reconciliation against FIFO quantities after approved lifecycle
+events. It requires the same provider/connection/account and New York market
+date, a snapshot no later than the confirmed activity checkpoint, and no retained
+fill or lifecycle event between that snapshot and the checkpoint. Matching
+quantities remove only the extra stale-snapshot gate; missing opening records,
+unreviewed terminal events and prior lifecycle holds remain withheld. A mismatch
+remains pending. The result fingerprint binds the exact snapshot fingerprint.
+Without this optional snapshot, existing v1/v2 calculations remain unchanged.
+
+Portfolio valuation retains the existing precision and maximum-age policy and
+is evaluated at its actual capture instant for the explicitly dated saved
+snapshot. Publication time never substitutes for retrieval time and never makes
+saved prices live. The current-position and realized branches are persisted
+before switching the private website configuration to the combined release;
+existing releases, Journal records and historical imports are preserved.
+
+The older, inactive request-queue boundary uses the versioned
 `onejournal.data-refresh.v1` request/status boundary. It accepts a request ID,
 not a broker URL, credentials, account selector or history range. A private
 durable handoff permits one active current-position request and requires a
@@ -115,10 +265,26 @@ This applies to Schwab and future IBKR adapters:
 
 The current request/intake implementation rejects full/reset/replacement options
 and retains earlier request/receipt rows. Incremental activity planning and
-duplicate/correction review are now prepared offline as described below, not
-connected to a live worker. Atomic activity-evidence append/checkpoint persistence
-is now implemented and rehearsed on disposable DuckDB copies only. Acquisition,
-live integration and financial publication remain outside that operating scope.
+duplicate/correction review also feed the optional saved-Journal upload path
+described above. Acquisition and Portfolio/Reports publication remain separate.
+
+**Owner operating choice, 2026-10-14:** a future Mac website refresh should
+publish the updated saved Portfolio/Reports automatically *only when the entire
+new financial release passes its applicable validation*. This supersedes a
+per-refresh owner-review preference, not the existing fail-closed checks. A
+complete position observation, exact account/instrument identity, reconciled
+activity, valid calculations and prices, recoverable live state, exact read-back
+and a safe switch to the new release are required for the scope being published.
+An unknown or changed source record, newly unresolved financial scope,
+incomplete/stale input, backup failure or publication failure must retain the
+previous saved release and report an actionable hold. Previously disclosed
+withheld history must remain explicitly labelled and unchanged in identity and
+reason; it does not become a valid result merely through refresh.
+This is a chosen target behavior, **not** an assertion that the current manual
+owner-acceptance/publication contracts or the website worker already implement
+it, nor authority for a broker request, live write or runtime change in this
+work item. Those contracts must be revised together before activation; merely
+enabling the request queue would leave the button unable to complete a refresh.
 
 The local `onejournal-refresh-offline` command now connects the durable request
 to existing external Schwab position validation. `claim` returns one
@@ -144,6 +310,33 @@ The plan binds the active revision/activation, assembly fingerprint, private
 account binding and exact query window. A rollback, changed binding or changed
 plan invalidates a previously prepared review.
 
+The `onejournal.staged_activity_rehearsal` operator entry point connects an
+already staged manual **activity** package to that same existing append and
+financial-preview path on one disposable journal copy. It rechecks the
+server-selected private approval and exact staged bytes, derives the matching
+activity account binding from the private position binding, reviews the active
+import, and stops before the copy writer when source review is required. A
+successful copy returns only counts, report quality and whether the prior
+position snapshot is stale; it never writes the live journal, authorizes a
+report, activates the Mac website, contacts Schwab or creates a backup. The
+current-position package still needs its own accepted append/valuation path,
+and automatic live publication still needs a guarded writer, backup and safe
+release switch. This copy-only connection must not be presented as a working
+website refresh.
+
+The `onejournal.staged_position_rehearsal` code now connects an already staged
+manual **current-position** package to the existing broker-current valuation
+and append-only snapshot tables on a disposable journal copy. It rechecks the
+exact independent capture approval, verifies the currently accepted Mac
+Portfolio release, and reuses that release's snapshot-age and currency-quantum
+settings. A capture for another account, an older observation, an unknown
+currency, a stale snapshot or incomplete valuation cannot silently replace
+the saved Portfolio. Missing tax-lot basis is shown as a financial hold, not
+inferred from the broker's general average price. A complete copy read-back
+returns counts and availability only. This is not a live append, new owner
+acceptance, report release, website worker or activation; those remain to be
+connected with the activity side behind a recoverable release switch.
+
 Planning includes the cutoff's UTC date, including when only part of that day
 was imported. Explicit `overlap_days` (1–29, no default operating policy) extends
 back within already confirmed coverage, never before its start. Each paired
@@ -159,7 +352,18 @@ compares stable source identities and canonical content across orders,
 transactions, transaction-derived fills, cash and lifecycle events/legs. Only
 observation lineage is excluded from comparison. Repeated unchanged records are
 skipped; new identities are counted as candidates; changed identities block the
-candidate for source review. Order fills are corroboration, not additional
+candidate for source review. Previously accepted immutable order-status variants
+are compared as a set: an exact known variant is unchanged, while a newly seen
+variant of the same order normally blocks. The sole source-reviewed exception is
+an unfilled `PENDING_ACTIVATION` order becoming `REPLACED`: its requested order,
+legs and every other field must remain unchanged; filled quantity must stay
+zero; remaining quantity must become zero; close time cannot regress; and no
+transaction-derived fill may refer to that order. The append-only artifact
+retains both versions and exact predecessor/successor hashes under a versioned
+review reason. Its durable read-back rechecks the exception before accepting
+the checkpoint. Any other changed order or economic record remains held for
+separate review. This exception is not financial or report acceptance. Order
+fills are corroboration, not additional
 financial fills. Conflicting observations, account/window mismatch and changed
 active import fail closed. Reconciliation differences and explicit unresolved
 cash/event evidence remain review-required. Absent records never delete earlier

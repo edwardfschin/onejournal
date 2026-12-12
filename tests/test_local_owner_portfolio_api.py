@@ -9,7 +9,7 @@ from io import StringIO
 import json
 from pathlib import Path
 import tempfile
-from threading import Lock
+from threading import RLock
 import unittest
 from unittest.mock import patch
 
@@ -520,21 +520,28 @@ class LocalOwnerReportingApiTests(LocalOwnerPortfolioApiTests):
         self.assertEqual(int(export.headers["X-OneJournal-Reconciliation-Pending-Count"]), 1)
 
     def test_reporting_concurrent_reads_and_audits_share_the_database_lock(self) -> None:
-        guard = Lock()
-        with patch.object(local_owner_api, "Lock", return_value=guard):
+        guard = RLock()
+        with patch.object(local_owner_api, "RLock", return_value=guard):
             client = self._make_client(include_reporting=True)
         read_breakdowns = local_owner_api.current_breakdowns
         audit_read = local_owner_api._audit_phase1_reporting_read
 
         def guarded_read(*args, **kwargs):
-            self.assertTrue(guard.locked(), "report database reads must share the audit lock")
+            # Test ownership on the request thread, including on Python 3.11–3.13.
+            self.assertTrue(guard._is_owned(), "report database reads must share the audit lock")
             return read_breakdowns(*args, **kwargs)
 
         def guarded_audit(*args, **kwargs):
-            self.assertTrue(guard.locked(), "report audits must share the database read lock")
+            self.assertTrue(guard._is_owned(), "report audits must share the database read lock")
             return audit_read(*args, **kwargs)
 
         paths = ["/current/accounts", "/current/symbols", "/current/positions.csv", "/realized-history?from_date=2026-09-01&to_date=2026-09-30"]
-        with patch.object(local_owner_api, "current_breakdowns", side_effect=guarded_read), patch.object(local_owner_api, "_audit_phase1_reporting_read", side_effect=guarded_audit), ThreadPoolExecutor(max_workers=4) as pool:
+        with (
+            patch.object(local_owner_api, "current_breakdowns", side_effect=guarded_read) as reads,
+            patch.object(local_owner_api, "_audit_phase1_reporting_read", side_effect=guarded_audit) as audits,
+            ThreadPoolExecutor(max_workers=4) as pool,
+        ):
             responses = list(pool.map(lambda path: client.get(LOCAL_OWNER_REPORTING_API_PREFIX + path), paths))
+        self.assertGreater(reads.call_count, 0)
+        self.assertEqual(audits.call_count, len(paths))
         self.assertEqual([response.status_code for response in responses], [200] * len(paths))

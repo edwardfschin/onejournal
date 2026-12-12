@@ -179,7 +179,8 @@ class RecoveryTests(unittest.TestCase):
         return args
 
     def test_live_port_is_rejected_before_password_or_receipt(self):
-        with patch.object(runner.sys.stdin, 'isatty', return_value=True), \
+        with patch.object(runner.sys, 'platform', 'darwin'), \
+             patch.object(runner.sys.stdin, 'isatty', return_value=True), \
              patch.object(runner.getpass, 'getpass') as prompt, redirect_stderr(io.StringIO()):
             self.assertEqual(runner.main(self.arguments(4173)), 1)
         prompt.assert_not_called()
@@ -188,7 +189,8 @@ class RecoveryTests(unittest.TestCase):
     def test_existing_receipt_is_preserved_before_password_or_image_access(self):
         receipt = self.root / 'receipt'
         receipt.write_bytes(b'preserve existing evidence')
-        with patch.object(runner.sys.stdin, 'isatty', return_value=True), \
+        with patch.object(runner.sys, 'platform', 'darwin'), \
+             patch.object(runner.sys.stdin, 'isatty', return_value=True), \
              patch.object(runner.getpass, 'getpass') as prompt, \
              patch.object(runner, 'check_release') as check, redirect_stderr(io.StringIO()):
             self.assertEqual(runner.main(self.arguments()), 1)
@@ -211,7 +213,8 @@ class RecoveryTests(unittest.TestCase):
             (self.root / name).chmod(0o600)
         manifest = {'source_fingerprints':['a'*64]}
         errors, output = io.StringIO(), io.StringIO()
-        with patch.object(runner.sys.stdin,'isatty',return_value=True), \
+        with patch.object(runner.sys, 'platform', 'darwin'), \
+             patch.object(runner.sys.stdin,'isatty',return_value=True), \
              patch.object(runner,'check_release',return_value={'index_sha256':'a'*64}), \
              patch.object(runner.getpass,'getpass',return_value='synthetic private password'), \
              patch.object(runner,'journal_copy',return_value=nullcontext((self.root,{},1))), \

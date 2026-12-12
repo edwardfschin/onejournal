@@ -47,7 +47,7 @@ echo "BROKER API: disabled"
 PYTHONPYCACHEPREFIX="${TMPDIR:-/tmp}/onejournal_ci_pycache" \
     "$PYTHON_BIN" -m compileall -q src scripts/journal scripts/ci tests
 "$PYTHON_BIN" scripts/ci/check_repository.py
-"$PYTHON_BIN" -m unittest discover -s tests -p "test_*.py" -v
+PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 "$PYTHON_BIN" -m pytest -q tests
 "$PYTHON_BIN" scripts/journal/check_normalized_fills_contract.py \
     --asof "$ASOF" --file "$FIXTURE"
 "$PYTHON_BIN" scripts/journal/check_manual_fills.py \
